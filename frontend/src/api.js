@@ -31,7 +31,10 @@ async function safeFetch(url, options) {
 // The dev proxy answers with a non-JSON error page when the backend is down.
 async function readJson(res) {
   const text = await res.text();
-  if (!text) return {};
+  if (!text) {
+    if (res.status >= 500) throw new Error(SERVER_DOWN);
+    return {};
+  }
   try {
     return JSON.parse(text);
   } catch {
