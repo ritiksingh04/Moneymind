@@ -17,6 +17,29 @@ export function setToken(token) {
   }
 }
 
+const SERVER_DOWN =
+  "Can't reach the MoneyMind server. Start the backend (uvicorn main:app --reload in the backend folder) and try again.";
+
+async function safeFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new Error(SERVER_DOWN);
+  }
+}
+
+// The dev proxy answers with a non-JSON error page when the backend is down.
+async function readJson(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (res.status >= 500) throw new Error(SERVER_DOWN);
+    throw new Error(`Unexpected response from the server (${res.status})`);
+  }
+}
+
 async function request(path, { method = "GET", body, form, raw } = {}) {
   const headers = {};
   const token = getToken();
@@ -27,14 +50,14 @@ async function request(path, { method = "GET", body, form, raw } = {}) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const res = await fetch(`${BASE}${path}`, { method, headers, body: payload });
+  const res = await safeFetch(`${BASE}${path}`, { method, headers, body: payload });
   if (res.status === 401 && token) {
     setToken(null);
     window.location.href = "/login";
     return;
   }
   if (res.status === 204) return null;
-  const data = raw ? res : await res.json().catch(() => ({}));
+  const data = raw ? res : await readJson(res);
   if (!res.ok) {
     const detail = data?.detail;
     const msg = Array.isArray(detail) ? detail.map((d) => d.msg).join(", ") : detail || `Request failed (${res.status})`;
@@ -47,8 +70,8 @@ export const api = {
   register: (data) => request("/api/auth/register", { method: "POST", body: data }),
   login: (email, password) => {
     const form = new URLSearchParams({ username: email, password });
-    return fetch(`${BASE}/api/auth/login`, { method: "POST", body: form }).then(async (r) => {
-      const data = await r.json();
+    return safeFetch(`${BASE}/api/auth/login`, { method: "POST", body: form }).then(async (r) => {
+      const data = await readJson(r);
       if (!r.ok) throw new Error(data.detail || "Login failed");
       return data;
     });
