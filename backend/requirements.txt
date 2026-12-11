@@ -1,8 +1,8 @@
-fastapi>=0.115
+fastapi>=0.118
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0
 psycopg[binary]>=3.2
-pydantic[email]>=2.7
+pydantic[email]>=2.12  # 2.12+ is needed for Python 3.14
 python-multipart>=0.0.9
 bcrypt>=4.1
 pyjwt>=2.8
